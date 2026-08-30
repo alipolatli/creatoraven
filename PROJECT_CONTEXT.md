@@ -98,7 +98,9 @@ Trigger, Identity, Authenticated Principal, Authorization Subject, and Delegatio
 
 ASP.NET Core Identity owns human accounts, credentials, login, external login, and account security. Its Role/Claim store is not the source of truth for Creatoraven business roles, permissions, boundaries, or assignments.
 
-ASP.NET Core Identity and authentication are application-wide technical capabilities owned by `Creatoraven.Infrastructure.Authentication`. There is no Identity business module or `Creatoraven.Modules.Identity` project. Identity persistence uses the shared `AppDbContext`, a role-less `IdentityUserContext<ApplicationUser, Guid>`, and the `identity.*` schema without making ASP.NET Core Identity roles the business-authorization source of truth. Identity persistence is Implemented; the human authentication runtime is Not Implemented.
+ASP.NET Core Identity and authentication are application-wide technical capabilities owned by `Creatoraven.Infrastructure.Authentication`. There is no Identity business module or `Creatoraven.Modules.Identity` project. Identity persistence uses the shared `AppDbContext`, a role-less `IdentityUserContext<ApplicationUser, Guid>`, and the `identity.*` schema without making ASP.NET Core Identity roles the business-authorization source of truth. Identity persistence, runtime services, built-in HTTP Identity endpoints, and browser cookie authentication are Implemented; Creatoraven business authorization is Not Implemented.
+
+The built-in `/auth/register` endpoint is currently public. This conflicts with Creatoraven's owner-operated product model and must be constrained before production exposure; do not treat the current endpoint set as production-ready account provisioning.
 
 ### Permissions and Roles
 
@@ -188,8 +190,9 @@ HTTP, AI Tool, Agent, Automation, Event, and Internal triggers must reach the sa
 | AUTH-P06 | PROVISIONAL | Permission-to-boundary-family compatibility is validated | Implementing the first Role creation/editing use-case | Roles / Permission catalogue |
 | AUTH-P07 | PROVISIONAL | AuthorizationBehavior contract and rejection transport | After the first IAuthorizationService requirement spike and before AuthorizationBehavior implementation | Execution / Error model |
 | AUTH-P08 | PROVISIONAL | Cross-module composition uses ASP.NET requirements and module-owned handlers | First operation genuinely requires permissions owned by multiple modules | Multiple business modules |
-| AUTH-P09 | ACCEPTED | Human authentication will use ASP.NET Core Identity's built-in HTTP API and browser cookie flow; no custom JWT, refresh-token store, or custom login/register implementation | Authentication implementation and verification | Infrastructure.Authentication |
+| AUTH-P09 | ACCEPTED | Human authentication uses ASP.NET Core Identity's built-in HTTP API and `Identity.Application` browser cookie flow; no custom JWT, refresh-token store, or custom login implementation | Explicit authentication architecture review | Infrastructure.Authentication |
 | AUTH-P10 | PROVISIONAL | Prefer secure ASP.NET Core Identity cookie defaults; exact SameSite/Secure/CORS configuration is not implemented or finalized | Next.js frontend deployment/origin topology is defined | Infrastructure.Authentication / future Next.js deployment |
+| AUTH-P11 | PROVISIONAL | Built-in `/auth/register` is mapped and public; this is not acceptable as final owner-operated account provisioning | Before production exposure or the first real account-provisioning workflow | Infrastructure.Authentication / Product access |
 | AUTH-D01 | DEFERRED | Full Permission catalogue | First authorized operation defines its minimum Permission; expand only per real operation | Business operations |
 | AUTH-D02 | DEFERRED | Full Boundary catalogue | A real operation cannot use an accepted concrete Boundary | Business resources |
 | AUTH-D03 | DEFERRED | ContentProgram Boundary | Same Subject needs different grants across Content Programs | Ventures / Content |
@@ -220,7 +223,7 @@ HTTP, AI Tool, Agent, Automation, Event, and Internal triggers must reach the sa
 9. Verify CreateContentProgram authorization end to end.
 10. Expose its HTTP endpoint only after authentication and authorization are enforced.
 
-Implementation state: Identity persistence is Implemented. Human authentication runtime, cookie transport, Identity endpoints, current-subject resolution, and authorization are Not Implemented.
+Implementation state: Identity persistence, runtime registration, built-in HTTP Identity endpoints, and cookie authentication are Implemented. Current-subject resolution and Creatoraven business authorization are Not Implemented. Public registration remains a production-security decision under `AUTH-P11`.
 
 Do not implement Team, ChannelAccount, delegation, or cross-module authorization before their concrete revisit triggers.
 
@@ -651,19 +654,22 @@ COMPLETED:
 
 Current implementation state:
 
-- Human authentication runtime: Not Implemented.
+- Role-less Identity runtime service registration: Implemented.
 - Identity persistence and the role-less `identity.*` EF model: Implemented.
-- Cookie authentication and Identity HTTP endpoints: Not Implemented.
+- Built-in Identity HTTP endpoints and `Identity.Application` cookie authentication: Implemented.
+- Owner-controlled account provisioning: Not Implemented; public `/auth/register` remains blocked for production by `AUTH-P11`.
 - Current user/subject or invocation identity context: Not Implemented.
 - Authorization and `AuthorizationBehavior`: Not Implemented.
 - `AppDbContext`: Implemented as the single role-less Identity and business-module EF composition context.
 - CreateContentProgram Command, CommandResponse, and CommandValidator: Implemented; Handler, Request, and Endpoint: Not Implemented.
 - No migration or database update has been created.
 - Identity persistence Step 1: Implemented with application-generated `ApplicationUser` IDs, `ValueGeneratedNever()`, user-side Identity entities, and explicit `identity.*` table mappings; no Identity Role entities are included.
+- Identity runtime registration Step 2: Implemented with `UserManager`, `SignInManager`, EF user stores, password hashing, and built-in token providers; no Identity Role service is configured.
+- Identity HTTP authentication Step 3: Implemented with `MapIdentityApi`, cookie-mode login, authentication/authorization middleware, and a thin authenticated logout adapter. End-to-end persistence-backed register/login awaits the first migration/database schema.
 
 ## Next Step
 
-NEXT TASK: Design and implement the human authentication runtime registration on top of the completed Identity persistence model. Do not implement business authorization in the same step.
+NEXT TASK: Resolve `AUTH-P11` by designing owner-controlled account provisioning before production exposure. Do not implement Creatoraven business authorization in the same step.
 
 ## Resume Instruction
 
