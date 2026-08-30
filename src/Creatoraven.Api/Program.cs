@@ -40,9 +40,8 @@ public static class Program
         app.MapOpenApi();
 
         app.UseAuthentication();
+        
         app.UseAuthorization();
-
-        app.MapAuthenticationEndpoints();
 
         app.Run();
     }
