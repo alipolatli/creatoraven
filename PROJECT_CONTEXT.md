@@ -98,7 +98,7 @@ Trigger, Identity, Authenticated Principal, Authorization Subject, and Delegatio
 
 ASP.NET Core Identity owns human accounts, credentials, login, external login, and account security. Its Role/Claim store is not the source of truth for Creatoraven business roles, permissions, boundaries, or assignments.
 
-ASP.NET Core Identity and authentication are application-wide technical capabilities owned by `Creatoraven.Infrastructure.Authentication`. There is no Identity business module or `Creatoraven.Modules.Identity` project. Identity persistence will use the `identity.*` schema when implemented; no Identity model or table exists yet.
+ASP.NET Core Identity and authentication are application-wide technical capabilities owned by `Creatoraven.Infrastructure.Authentication`. There is no Identity business module or `Creatoraven.Modules.Identity` project. Identity persistence uses the `identity.*` schema through a role-less `IdentityUserContext<ApplicationUser, Guid>`; ASP.NET Core Identity's Role/UserRole/RoleClaim tables are intentionally excluded from the EF model. The shared EF context is named `AppDbContext` (renamed from `CreatoravenDbContext`).
 
 ### Permissions and Roles
 
@@ -188,6 +188,8 @@ HTTP, AI Tool, Agent, Automation, Event, and Internal triggers must reach the sa
 | AUTH-P06 | PROVISIONAL | Permission-to-boundary-family compatibility is validated | Implementing the first Role creation/editing use-case | Roles / Permission catalogue |
 | AUTH-P07 | PROVISIONAL | AuthorizationBehavior contract and rejection transport | After the first IAuthorizationService requirement spike and before AuthorizationBehavior implementation | Execution / Error model |
 | AUTH-P08 | PROVISIONAL | Cross-module composition uses ASP.NET requirements and module-owned handlers | First operation genuinely requires permissions owned by multiple modules | Multiple business modules |
+| AUTH-P09 | ACCEPTED | Human authentication transport = ASP.NET Core Identity's built-in HTTP API (`AddIdentityApiEndpoints<ApplicationUser>().AddEntityFrameworkStores<AppDbContext>()`, `MapIdentityApi<ApplicationUser>()` under `/auth`); browser flow uses the built-in `Identity.Application` cookie via `POST /auth/login?useCookies=true`, verified end-to-end. No custom JWT, refresh-token store, or custom login/register/logout handler exists (logout is a two-line `SignInManager.SignOutAsync()` adapter, also verified end-to-end) | Explicit architecture review | Infrastructure.Authentication |
+| AUTH-P10 | PROVISIONAL | `Identity.Application` cookie kept at ASP.NET Core's default `SameSite=Lax` / `Secure=SameAsRequest` / `HttpOnly=true`; not overridden | Next.js frontend deployment/origin topology is defined (same-site vs cross-site to the API decides whether `SameSite=None; Secure` and CORS-with-credentials become necessary) | Infrastructure.Authentication / future Next.js deployment |
 | AUTH-D01 | DEFERRED | Full Permission catalogue | First authorized operation defines its minimum Permission; expand only per real operation | Business operations |
 | AUTH-D02 | DEFERRED | Full Boundary catalogue | A real operation cannot use an accepted concrete Boundary | Business resources |
 | AUTH-D03 | DEFERRED | ContentProgram Boundary | Same Subject needs different grants across Content Programs | Ventures / Content |
@@ -217,6 +219,8 @@ HTTP, AI Tool, Agent, Automation, Event, and Internal triggers must reach the sa
 8. Implement the thin `AuthorizationBehavior` bridge.
 9. Verify CreateContentProgram authorization end to end.
 10. Expose its HTTP endpoint only after authentication and authorization are enforced.
+
+Step 1 scope note: the human authentication technical foundation (ASP.NET Core Identity, EF store, `identity.*` schema) and the default/fallback HTTP authentication transport are both Implemented. Transport = ASP.NET Core Identity's built-in HTTP API (`AddIdentityApiEndpoints`/`MapIdentityApi<ApplicationUser>` under `/auth`, browser cookie via `?useCookies=true`); see `AUTH-P09` (ACCEPTED) and `AUTH-P10` (PROVISIONAL, cookie `SameSite` pending Next.js topology). No custom JWT, refresh-token infrastructure, or custom login/register/logout handler exists.
 
 Do not implement Team, ChannelAccount, delegation, or cross-module authorization before their concrete revisit triggers.
 
@@ -338,14 +342,14 @@ Later AI/search needs may use pgvector, embeddings, PostgreSQL full-text search,
 ## 12. Persistence Architecture
 
 - One PostgreSQL database.
-- One `CreatoravenDbContext`.
+- One `AppDbContext`.
 - One migration sequence, EF model snapshot, and migration history.
 - Module-based PostgreSQL schemas: `identity.*` for Infrastructure authentication persistence, plus `ventures.*`, `research.*`, `content.*`, and `distribution.*` for business modules.
 - Relational identifiers use a project-wide snake_case naming convention; explicit database names are reserved for intentional deviations.
-- `CreatoravenDbContext` is a technical composition point, not a business module.
-- Database provider and naming-convention options are owned by Infrastructure registration and invoked by the API composition root; `CreatoravenDbContext` only composes the EF model.
+- `AppDbContext` is a technical composition point, not a business module.
+- Database provider and naming-convention options are owned by Infrastructure registration and invoked by the API composition root; `AppDbContext` only composes the EF model.
 - EF configuration ownership remains with the relevant module.
-- The API supplies module assemblies to Infrastructure. `CreatoravenDbContext` applies their EF configurations through EF Core `ApplyConfigurationsFromAssembly(...)`; Infrastructure has no compile-time business-module reference.
+- The API supplies module assemblies to Infrastructure. `AppDbContext` applies their EF configurations through EF Core `ApplyConfigurationsFromAssembly(...)`; Infrastructure has no compile-time business-module reference.
 - Migrations belong to `Creatoraven.Infrastructure/Persistence/Migrations` and use the API as startup/composition project. There is one migration sequence; no migration currently exists.
 
 ## 13. Persistence Modeling Principles
@@ -451,7 +455,7 @@ Creatoraven.Contracts -> no Infrastructure implementation or business module
 Creatoraven.Modules.A -X-> Creatoraven.Modules.B
 ```
 
-`Creatoraven.Infrastructure` does not reference Contracts until a real technical contract requires it. Modules may use the concrete `CreatoravenDbContext` and `Set<T>()` for their own entity types; no generic repository, UnitOfWork wrapper, module-specific DbContext, or module DbContext interface is introduced. Project references prevent a module from compiling direct access to another module's entity types.
+`Creatoraven.Infrastructure` does not reference Contracts until a real technical contract requires it. Modules may use the concrete `AppDbContext` and `Set<T>()` for their own entity types; no generic repository, UnitOfWork wrapper, module-specific DbContext, or module DbContext interface is introduced. Project references prevent a module from compiling direct access to another module's entity types.
 
 Synchronous cross-module communication uses a narrow interface in `Creatoraven.Contracts`, implemented by the provider module. Asynchronous cross-module communication will use integration-event contracts in Contracts with technical delivery/outbox owned by Infrastructure. Create neither before a real use-case.
 
@@ -477,7 +481,7 @@ Trigger Adapter -> InvocationContext + Command/Query
 
 martinothamar/Mediator is the accepted execution backbone. Prefer its `ICommand<T>`, `IQuery<T>`, corresponding handler interfaces, and supported pipeline model. Do not introduce MediatR, a custom mediator, custom operation executor, or custom pipeline framework.
 
-Current packages are `Mediator.SourceGenerator` and `Mediator.Abstractions` 3.1.0-rc.1. The architectural choice is ACCEPTED; this RC version is PROVISIONAL. Use Scoped lifetime and Eager caching. .NET 10 compilation, scoped mediator identity, scoped `CreatoravenDbContext` handler resolution, and Minimal API behavior with Eager caching are verified. Lazy caching produced an HTTP regression and must not be used.
+Current packages are `Mediator.SourceGenerator` and `Mediator.Abstractions` 3.1.0-rc.1. The architectural choice is ACCEPTED; this RC version is PROVISIONAL. Use Scoped lifetime and Eager caching. .NET 10 compilation, scoped mediator identity, scoped `AppDbContext` handler resolution, and Minimal API behavior with Eager caching are verified. Lazy caching produced an HTTP regression and must not be used.
 
 Revisit the package version when Mediator 3.1 stable is released or when a relevant source-generator/caching fix affecting this RC becomes available.
 
@@ -644,6 +648,7 @@ COMPLETED:
 - Multi-project Modular Monolith physical architecture refactor.
 - Host-driven EF configuration and multi-assembly validator composition.
 - ProjectReference boundary verification and EF design-time tooling verification.
+- Human authentication technical foundation: `ApplicationUser : IdentityUser<Guid>`, role-less `AppDbContext : IdentityUserContext<ApplicationUser, Guid>` on the `identity.*` schema, and `Creatoraven.Infrastructure.Authentication.AddCreatoravenAuthentication` (`AddIdentityCore<ApplicationUser>().AddEntityFrameworkStores<AppDbContext>().AddDefaultTokenProviders()`), composed only from `InfrastructureRegistration`; `Program.cs` is unchanged. No Identity Role/UserRole/RoleClaim entities are in the model.
 
 Status snapshot:
 
@@ -654,34 +659,52 @@ Status snapshot:
 - FluentValidation architecture: ACCEPTED / assembly scanning and production ValidationBehavior Implemented.
 - `ErrorOr<T>` business-outcome architecture: ACCEPTED / package installed, no handler implemented.
 - Observability architecture: ACCEPTED / Mediator 3.1.0-rc.1 built-in tracing and metrics verified; production SDK/exporter/backend integration DEFERRED (`EXE-D02`).
-- Authentication: ACCEPTED direction / Not Implemented.
+- Authentication: ACCEPTED direction / Implemented for V1 scope. ASP.NET Core Identity + EF store on the `identity.*` schema, plus the built-in HTTP authentication transport (`AddIdentityApiEndpoints<ApplicationUser>().AddEntityFrameworkStores<AppDbContext>()`, `MapIdentityApi<ApplicationUser>()` under `/auth`, cookie login via `?useCookies=true`, thin logout adapter) — see Repository build state for exactly what was and was not verified by compilation in this session. The authentication migration remains Not Implemented (out of scope by explicit instruction). `ClaimsPrincipal` → Authorization Subject mapping remains Not Implemented.
 - Authorization V1 architecture: ACCEPTED / Not Implemented; provisional/deferred details are tracked in the Authorization Decision Register and no allow-all substitute exists.
 - Future Microsoft AI framework direction: ACCEPTED / Not Implemented.
 - CreateContentProgram rules: ACCEPTED / Command, CommandResponse, and CommandValidator Implemented; Handler and Endpoint Not Implemented.
 - Application-level Execution capability: ACCEPTED / validation foundation Implemented; AuthorizationBehavior Not Implemented.
 - Retry/idempotency implementation: DEFERRED (`EXE-D03`).
 - Physical architecture: ACCEPTED / Implemented with API host, Infrastructure, Contracts, and four business-module projects.
-- Authentication ownership: `Creatoraven.Infrastructure.Authentication` / Not Implemented; no Identity business module exists.
+- Authentication ownership: `Creatoraven.Infrastructure.Authentication` / Implemented for V1 scope (`ApplicationUser`, `ApplicationUserConfiguration`, `ApplicationUserClaimConfiguration`, `ApplicationUserLoginConfiguration`, `ApplicationUserTokenConfiguration`, `AuthenticationRegistration.AddCreatoravenAuthentication`, `AuthenticationEndpoints.MapAuthenticationEndpoints`); no Identity business module exists.
 
 Implemented files:
 
 - `src/Creatoraven.Contracts/Creatoraven.Contracts.csproj`
-- `src/Creatoraven.Infrastructure/Persistence/CreatoravenDbContext.cs`
+- `src/Creatoraven.Infrastructure/Persistence/AppDbContext.cs`
 - `src/Creatoraven.Infrastructure/Persistence/ModuleAssemblyCatalog.cs`
 - `src/Creatoraven.Infrastructure/Execution/ExecutionRegistration.cs`
 - `src/Creatoraven.Infrastructure/Execution/Behaviors/ValidationBehavior.cs`
+- `src/Creatoraven.Infrastructure/Authentication/ApplicationUser.cs`
+- `src/Creatoraven.Infrastructure/Authentication/ApplicationUserConfiguration.cs`
+- `src/Creatoraven.Infrastructure/Authentication/ApplicationUserClaimConfiguration.cs`
+- `src/Creatoraven.Infrastructure/Authentication/ApplicationUserLoginConfiguration.cs`
+- `src/Creatoraven.Infrastructure/Authentication/ApplicationUserTokenConfiguration.cs`
+- `src/Creatoraven.Infrastructure/Authentication/AuthenticationRegistration.cs`
+- `src/Creatoraven.Infrastructure/Authentication/AuthenticationEndpoints.cs`
+- `src/Creatoraven.Infrastructure/InfrastructureRegistration.cs`
 - `src/Modules/Creatoraven.Modules.Ventures/`
 - `src/Modules/Creatoraven.Modules.Research/ResearchModule.cs`
 - `src/Modules/Creatoraven.Modules.Content/ContentModule.cs`
 - `src/Modules/Creatoraven.Modules.Distribution/DistributionModule.cs`
 - `src/Creatoraven.Api/CreatoravenModuleAssemblies.cs`
-- `src/Creatoraven.Api/CreatoravenDbContextFactory.cs`
+- `src/Creatoraven.Api/AppDbContextFactory.cs`
 - `src/Creatoraven.Api/Program.cs`
 - `src/Creatoraven.Api/Creatoraven.Api.csproj`
 
-Repository build state: clean. `dotnet build Creatoraven.slnx` succeeds with 0 warnings and 0 errors. `dotnet ef dbcontext info` resolves the Infrastructure-owned DbContext through the API design-time composition and confirms Npgsql plus snake_case configuration. A temporary runtime proof verified DbContext resolution, Ventures EF composition/schema/FK behavior, multi-assembly validator discovery, Scoped Mediator resolution, and validation short-circuit; no proof code remains. No migration was created.
+Repository build state as of the last locally-run build (Ventures/Execution scope): clean, `dotnet build Creatoraven.slnx` succeeded with 0 warnings and 0 errors, and `dotnet ef dbcontext info` resolved the Infrastructure-owned DbContext. That run predates the Authentication foundation and HTTP transport changes.
 
-Current technical debt: `CreateContentProgramCommand` has a local `MSG0005` suppression because its Handler is intentionally not implemented. Since the outermost API source generator reports the external message diagnostic, `Creatoraven.Api.csproj` also suppresses only `MSG0005`. Remove both temporary suppressions when the real Handler exists. Handler, Endpoint, and Request remain Not Implemented. Authentication and authorization remain Not Implemented. No migration or database update was created.
+Both Authentication tasks were authored in a session where NuGet restore (nuget.org and known mirrors) was blocked by egress policy in every available execution environment, so `dotnet restore`/`dotnet build` against this repository's actual project files (real Npgsql/EF Core/Identity.EntityFrameworkCore/Mediator/FluentValidation/ErrorOr packages) could not be run. As a substitute, the session installed the real .NET 10.0.111 SDK / ASP.NET Core 10.0.11 shared framework locally (`apt install dotnet-sdk-10.0`, reachable via `archive.ubuntu.com`, unlike nuget.org) and verified the shared-framework-only surface directly against it (no NuGet packages involved, since `Microsoft.AspNetCore.Identity.dll` — including `AddIdentityCore`, `AddIdentityApiEndpoints`, `MapIdentityApi`, `IdentityUser<Guid>`, `UserManager<TUser>`, `SignInManager<TUser>`, `IPasswordHasher<TUser>` — ships in `Microsoft.AspNetCore.App` itself). Verified by compiling and running real throwaway programs, including a full Kestrel end-to-end HTTP run with a hand-written in-memory `IUserStore`/`IUserEmailStore`/`IUserPasswordStore`/`IUserSecurityStampStore` standing in for the EF store:
+- `AddIdentityApiEndpoints<TUser>()` already registers `SignInManager<TUser>`, default token providers (Default/Email/Phone/Authenticator), and three schemes (`Identity.Bearer`, `Identity.Application` cookie, composite default `Identity.BearerAndApplication`) — confirmed by listing `IAuthenticationSchemeProvider`; chaining `.AddDefaultTokenProviders()`/`.AddSignInManager()` again would be redundant and is not done.
+- `MapIdentityApi<ApplicationUser>()` under `/auth` maps exactly: `POST register`, `POST login` (query `useCookies`/`useSessionCookies`), `POST refresh`, `GET confirmEmail`, `POST resendConfirmationEmail`, `POST forgotPassword`, `POST resetPassword`, `POST manage/2fa` (`[Authorize]`), `GET`/`POST manage/info` (`[Authorize]`) — confirmed by enumerating the real `RouteEndpoint`/`MethodInfo` metadata. There is no built-in logout endpoint.
+- Full HTTP flow over real Kestrel confirmed: `POST /auth/register` → 200; `POST /auth/login?useCookies=true` → 200 + `Set-Cookie: .AspNetCore.Identity.Application=...; expires=...; path=/; samesite=lax; httponly` (no `secure` flag over plain HTTP, as expected from the framework's `SecurePolicy=SameAsRequest` default — it appears automatically once served over HTTPS); an `[Authorize]`-protected endpoint returns `IsAuthenticated=true` when called with that cookie; the same endpoint returns `401 Unauthorized` (never a redirect) when called with no cookie, because the composite default scheme's challenge behaves like the bearer scheme — no `LoginPath`/redirect-suppression configuration was needed. `POST /auth/logout` (the added `SignInManager.SignOutAsync()` adapter) returns 200, and the same previously-valid cookie then gets `401` on the next request.
+- `services.AddAuthorization()` is genuinely required (confirmed by removing it: `IAuthorizationService` fails to resolve) for the `[Authorize]`-protected `manage/*` and `/auth/logout` endpoints; this is the only authorization-adjacent service added, and it is not used for any Creatoraven business policy.
+- ASP.NET Core's Data Protection services were confirmed to auto-register (log line `"User profile is available. Using ... as key repository"`) without an explicit `AddDataProtection()` call, which the token providers and cookie protection rely on.
+- One real gap this testing found and fixed: `IdentityUser<Guid>.Id` defaults to `Guid.Empty` unless something assigns it before `CreateAsync` — confirmed directly (the in-memory store test showed `nameIdentifier: "00000000-0000-0000-0000-000000000000"` for a registered user). `ApplicationUser` now sets `Id = Guid.NewGuid()` in its constructor (the standard Microsoft-documented pattern for `IdentityUser<Guid>`), removing any reliance on EF Core's client-side Guid-key-generation convention, which itself was not verified by compilation in this session.
+
+What remains unverified by compilation in this session: the EF-Core-dependent surface specific to this repository (`AppDbContext : IdentityUserContext<ApplicationUser, Guid>`, `.AddEntityFrameworkStores<AppDbContext>()`, the `identity.*` table/schema mapping, and the full multi-project `Creatoraven.slnx` build with Npgsql/Mediator/FluentValidation/ErrorOr). The `Microsoft.AspNetCore.Identity.EntityFrameworkCore` NuGet version pin (`10.0.11`) is corroborated — not just guessed — by the fact that the actually-installed ASP.NET Core 10 runtime in this session is exactly `10.0.11`, matching the already-pinned `Microsoft.AspNetCore.OpenApi` version in this repo (same release train), but it was still not restore-verified against the live feed. The user must run a real `dotnet build Creatoraven.slnx` (and `dotnet ef dbcontext info`) locally before trusting a "0 warnings / 0 errors" claim for the current tree, and should confirm on first real registration that `identity.users.id` is a random non-empty Guid (the constructor fix above should guarantee this regardless of EF's own convention). No migration was created, per both tasks' explicit scope.
+
+Current technical debt: `CreateContentProgramCommand` has a local `MSG0005` suppression because its Handler is intentionally not implemented. Since the outermost API source generator reports the external message diagnostic, `Creatoraven.Api.csproj` also suppresses only `MSG0005`. Remove both temporary suppressions when the real Handler exists. Handler, Endpoint, and Request remain Not Implemented. Business authorization remains Not Implemented. No migration or database update was created. The `Microsoft.AspNetCore.Identity.EntityFrameworkCore` package version (`10.0.11`) is corroborated by the installed ASP.NET Core 10.0.11 runtime (see Repository build state) but still needs a real local `dotnet restore` to fully confirm. `Identity.Application` cookie `SameSite=Lax` is the untouched framework default and is PROVISIONAL (`AUTH-P10`) pending the Next.js deployment topology decision. `ClaimsPrincipal` → Authorization Subject mapping, CORS, and any business-facing `[Authorize]`d endpoint remain Not Implemented.
 
 ## Current Open Decisions
 
@@ -698,9 +721,11 @@ Authorization and Ventures provisional/deferred decisions are maintained in thei
 
 ## Next Step
 
-NEXT TASK: Human Authentication Foundation
+NEXT TASK: Minimum invocation identity context — authenticated `ClaimsPrincipal` access and current User Authorization Subject resolution only (Minimum Implementation Order step 2).
 
-Implement the minimum production-shaped ASP.NET Core Identity and authentication foundation under `Creatoraven.Infrastructure.Authentication`, including the default/fallback HTTP authentication strategy. Do not implement business authorization, resume CreateContentProgram, or start Research in that task.
+The human authentication technical foundation and its built-in HTTP transport (`AUTH-P09`) are both now Implemented, so this is no longer a choice between the two — it is simply the next undone step in the documented Minimum Implementation Order. A real authenticated `ClaimsPrincipal` is now obtainable end-to-end (`Identity.Application` cookie or `Identity.Bearer` token, verified), which is exactly what this step needs to resolve into a minimum "current User" Authorization Subject.
+
+Do not implement Role, Permission, Boundary, RoleAssignment, Team, or `AuthorizationBehavior` in that task — only `ClaimsPrincipal` access and current User Subject resolution, per the existing Minimum Implementation Order. Do not resume CreateContentProgram in that task.
 
 Do not start Research yet.
 
