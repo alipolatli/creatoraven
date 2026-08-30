@@ -102,6 +102,17 @@ ASP.NET Core Identity and authentication are application-wide technical capabili
 
 The built-in `/auth/register` endpoint is currently public. This conflicts with Creatoraven's owner-operated product model and must be constrained before production exposure; do not treat the current endpoint set as production-ready account provisioning.
 
+### Runtime Subject and Invocation Context (V1)
+
+`Creatoraven.Infrastructure.Execution.Invocation` implements the minimum trigger-independent runtime model so authorization does not depend on `HttpContext`. `InvocationContext` is an Execution-capability concern, not an Authorization-specific one; Authorization will become one of its future consumers.
+
+- `InvocationContext(Trigger, Subject)` is a plain record; `Trigger` (`InvocationContext.TriggerType`: `Http`, `AiTool`, `Agent`, `Automation`, `Event`, `Internal`) and `Subject` (`InvocationContext.AuthorizationSubject`, a `readonly record struct` of `Id` + `Kind`) are nested types, since this vocabulary is meaningful only within `InvocationContext`. `Subject` is nullable. V1 uses only `InvocationContext.SubjectKind.User`; Service/System subject kinds are deferred until a real Automation/Event workload-identity use-case exists. Not an EF entity, DB table, or `ApplicationUser`; carries no Role/Permission.
+- `IInvocationContextAccessor` (`Current` get only) is the read-only public consumer contract; business modules and the future `AuthorizationBehavior` may only read it. `InvocationContextAccessor` is the public concrete type backing it, with a plain `internal void Initialize(InvocationContext)` method — no separate initializer interface. `internal` makes `Initialize` compile-time unreachable from module assemblies even when a module holds the concrete accessor; only code inside `Creatoraven.Infrastructure` (currently `HttpInvocationContextMiddleware`) can call it directly. Registered via `AddInvocationContext()` in `ExecutionRegistration` as one Scoped DI service (`services.AddScoped<InvocationContextAccessor>()` plus `services.AddScoped<IInvocationContextAccessor>(sp => sp.GetRequiredService<InvocationContextAccessor>())`, so both resolve the same scoped instance): one instance per invocation scope, no static state, no `AsyncLocal`, no service locator. `Initialize` throws if called a second time in the same scope; `Current` throws if read before `Initialize`.
+- `HttpInvocationContextMiddleware` is the only implemented trigger resolution, wired via `UseCreatoravenInvocationContext()` right after `UseAuthentication()`. It reads the user id through `UserManager<ApplicationUser>.GetUserId(ClaimsPrincipal)` (ASP.NET Core Identity's configured claim convention, no hard-coded claim constant, no DB query): authenticated principal with a parseable, non-empty Guid -> `Subject = AuthorizationSubject(User)`; anonymous, missing, malformed, or `Guid.Empty` identity -> `Subject = null` (fail closed). Trigger is always `Http`.
+- AI Tool, Agent, Automation, and Event resolution, and `AuthorizationBehavior` itself, are not implemented. A future trusted adapter living in `Creatoraven.Infrastructure` creates its own DI scope, resolves its own trusted identity, and initializes `InvocationContext(...)` directly through the same internal capability — constructing `InvocationContext` never requires `HttpContext`.
+
+Module authorization must consume `IInvocationContextAccessor`/`InvocationContext` only; `ClaimsPrincipal` and `HttpContext` stay confined to `HttpInvocationContextMiddleware`. Delegation remains deferred.
+
 ### Permissions and Roles
 
 A Permission is a code-defined atomic business capability owned by its business module. Permission semantics cannot be invented dynamically in the database. DB-managed Roles may reference only known code-defined permission keys.
@@ -651,6 +662,7 @@ COMPLETED:
 - Multi-project Modular Monolith physical architecture refactor.
 - Host-driven EF configuration and multi-assembly validator composition.
 - ProjectReference boundary verification and EF design-time tooling verification.
+- Minimum trigger-independent `InvocationContext` runtime model, scoped `IInvocationContextAccessor`, and Http trigger resolution (`Creatoraven.Infrastructure.Execution.Invocation`).
 
 Current implementation state:
 
@@ -658,7 +670,7 @@ Current implementation state:
 - Identity persistence and the role-less `identity.*` EF model: Implemented.
 - Built-in Identity HTTP endpoints and `Identity.Application` cookie authentication: Implemented.
 - Owner-controlled account provisioning: Not Implemented; public `/auth/register` remains blocked for production by `AUTH-P11`.
-- Current user/subject or invocation identity context: Not Implemented.
+- Current user/subject or invocation identity context: Implemented for the Http trigger only (`InvocationContext`, `IInvocationContextAccessor`, `HttpInvocationContextMiddleware`), Scoped per invocation; AI Tool/Agent/Automation/Event resolution and Service/System subject kinds remain Not Implemented/Deferred.
 - Authorization and `AuthorizationBehavior`: Not Implemented.
 - `AppDbContext`: Implemented as the single role-less Identity and business-module EF composition context.
 - CreateContentProgram Command, CommandResponse, and CommandValidator: Implemented; Handler, Request, and Endpoint: Not Implemented.
@@ -669,7 +681,7 @@ Current implementation state:
 
 ## Next Step
 
-NEXT TASK: Resolve `AUTH-P11` by designing owner-controlled account provisioning before production exposure. Do not implement Creatoraven business authorization in the same step.
+NEXT TASK: Return to Ventures / CreateContentProgram authorization (Minimum Implementation Order steps 3+: Permission/Role/Subject-assignment mechanism, then Venture as the first concrete Boundary). `AUTH-P11` (owner-controlled account provisioning) remains open and unresolved; its decision stance is unchanged.
 
 ## Resume Instruction
 

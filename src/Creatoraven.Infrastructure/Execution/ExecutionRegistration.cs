@@ -1,4 +1,5 @@
 using System.Reflection;
+using Creatoraven.Infrastructure.Execution.Invocation;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -14,6 +15,8 @@ public static class ExecutionRegistration
             moduleAssemblies,
             ServiceLifetime.Scoped,
             includeInternalTypes: true);
+
+        services.AddInvocationContext();
 
         return services;
     }
