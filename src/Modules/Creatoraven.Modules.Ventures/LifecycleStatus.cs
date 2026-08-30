@@ -1,4 +1,4 @@
-namespace Creatoraven.Api.Modules.Ventures;
+namespace Creatoraven.Modules.Ventures;
 
 public enum LifecycleStatus
 {

@@ -10,5 +10,6 @@
 - Do not create Domain/Application/Infrastructure folders without an explicit demonstrated need.
 - Keep module-owned EF configuration beside the module model it configures; each module exposes its own DI registration extension.
 - Do not generate uniform feature-file templates when a use-case does not need them.
+- Follow the database documentation conventions defined in `PROJECT_CONTEXT.md`.
 - In short lambdas use `x =>`, `(x, y) =>`, or `(x, y, z) =>`; use descriptive parameter names when complexity requires them.
 - Work incrementally and stop at the requested scope.

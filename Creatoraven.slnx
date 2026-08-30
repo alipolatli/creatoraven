@@ -1,5 +1,11 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Creatoraven.Api/Creatoraven.Api.csproj" />
+    <Project Path="src/Creatoraven.Contracts/Creatoraven.Contracts.csproj" />
+    <Project Path="src/Creatoraven.Infrastructure/Creatoraven.Infrastructure.csproj" />
+    <Project Path="src/Modules/Creatoraven.Modules.Content/Creatoraven.Modules.Content.csproj" />
+    <Project Path="src/Modules/Creatoraven.Modules.Distribution/Creatoraven.Modules.Distribution.csproj" />
+    <Project Path="src/Modules/Creatoraven.Modules.Research/Creatoraven.Modules.Research.csproj" />
+    <Project Path="src/Modules/Creatoraven.Modules.Ventures/Creatoraven.Modules.Ventures.csproj" />
   </Folder>
 </Solution>

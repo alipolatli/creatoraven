@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../Creatoraven.Contracts/Creatoraven.Contracts.csproj" />
+    <ProjectReference Include="../../Creatoraven.Infrastructure/Creatoraven.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

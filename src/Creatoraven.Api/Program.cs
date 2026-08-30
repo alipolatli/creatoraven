@@ -1,6 +1,10 @@
-using Creatoraven.Api.Modules.Ventures;
-using Creatoraven.Api.Persistence;
-using Microsoft.EntityFrameworkCore;
+using Creatoraven.Infrastructure;
+using Creatoraven.Infrastructure.Execution.Behaviors;
+using Creatoraven.Modules.Content;
+using Creatoraven.Modules.Distribution;
+using Creatoraven.Modules.Research;
+using Creatoraven.Modules.Ventures;
+using Mediator;
 
 namespace Creatoraven.Api;
 
@@ -10,23 +14,29 @@ public static class Program
     {
         var builder = WebApplication.CreateBuilder(args);
 
-        var connectionString = builder.Configuration.GetConnectionString("Creatoraven")
-            ?? throw new InvalidOperationException("Connection string 'Creatoraven' was not found.");
-
         builder.Services.AddOpenApi();
 
-        builder.Services.AddDbContext<CreatoravenDbContext>(x =>
-            x.UseNpgsql(connectionString)
-                .UseSnakeCaseNamingConvention());
+        builder.Services.AddCreatoravenInfrastructure(
+            builder.Configuration,
+            CreatoravenModuleAssemblies.All);
+
+        builder.Services.AddMediator(options =>
+        {
+            options.ServiceLifetime = ServiceLifetime.Scoped;
+            options.CachingMode = CachingMode.Eager;
+            options.PipelineBehaviors = [typeof(ValidationBehavior<,>)];
+            options.Telemetry.EnableTracing = true;
+            options.Telemetry.EnableMetrics = true;
+        });
 
         builder.Services.AddVenturesModule();
+        builder.Services.AddResearchModule();
+        builder.Services.AddContentModule();
+        builder.Services.AddDistributionModule();
 
         var app = builder.Build();
 
-        if (app.Environment.IsDevelopment())
-        {
-            app.MapOpenApi();
-        }
+        app.MapOpenApi();
 
         app.Run();
     }
