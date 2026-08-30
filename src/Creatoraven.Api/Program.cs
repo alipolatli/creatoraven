@@ -1,5 +1,4 @@
 using Creatoraven.Infrastructure;
-using Creatoraven.Infrastructure.Authentication;
 using Creatoraven.Infrastructure.Execution.Behaviors;
 using Creatoraven.Modules.Content;
 using Creatoraven.Modules.Distribution;
@@ -38,10 +37,6 @@ public static class Program
         var app = builder.Build();
 
         app.MapOpenApi();
-
-        app.UseAuthentication();
-        
-        app.UseAuthorization();
 
         app.Run();
     }

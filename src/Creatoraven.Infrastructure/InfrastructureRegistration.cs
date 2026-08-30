@@ -1,5 +1,4 @@
 using System.Reflection;
-using Creatoraven.Infrastructure.Authentication;
 using Creatoraven.Infrastructure.Execution;
 using Creatoraven.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -23,8 +22,6 @@ public static class InfrastructureRegistration
 
         services.AddDbContext<AppDbContext>(x =>
             ConfigureCreatoravenDatabase(x, connectionString));
-
-        services.AddCreatoravenAuthentication();
 
         return services;
     }

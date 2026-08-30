@@ -98,7 +98,7 @@ Trigger, Identity, Authenticated Principal, Authorization Subject, and Delegatio
 
 ASP.NET Core Identity owns human accounts, credentials, login, external login, and account security. Its Role/Claim store is not the source of truth for Creatoraven business roles, permissions, boundaries, or assignments.
 
-ASP.NET Core Identity and authentication are application-wide technical capabilities owned by `Creatoraven.Infrastructure.Authentication`. There is no Identity business module or `Creatoraven.Modules.Identity` project. Identity persistence uses the `identity.*` schema through a role-less `IdentityUserContext<ApplicationUser, Guid>`; ASP.NET Core Identity's Role/UserRole/RoleClaim tables are intentionally excluded from the EF model. The shared EF context is named `AppDbContext` (renamed from `CreatoravenDbContext`).
+ASP.NET Core Identity and authentication are future application-wide technical capabilities owned by `Creatoraven.Infrastructure.Authentication`. There is no Identity business module or `Creatoraven.Modules.Identity` project. When implemented, Identity persistence will use the shared `AppDbContext` and the `identity.*` schema without making ASP.NET Core Identity roles the business-authorization source of truth. Authentication and Identity persistence are currently Not Implemented.
 
 ### Permissions and Roles
 
@@ -188,8 +188,8 @@ HTTP, AI Tool, Agent, Automation, Event, and Internal triggers must reach the sa
 | AUTH-P06 | PROVISIONAL | Permission-to-boundary-family compatibility is validated | Implementing the first Role creation/editing use-case | Roles / Permission catalogue |
 | AUTH-P07 | PROVISIONAL | AuthorizationBehavior contract and rejection transport | After the first IAuthorizationService requirement spike and before AuthorizationBehavior implementation | Execution / Error model |
 | AUTH-P08 | PROVISIONAL | Cross-module composition uses ASP.NET requirements and module-owned handlers | First operation genuinely requires permissions owned by multiple modules | Multiple business modules |
-| AUTH-P09 | ACCEPTED | Human authentication transport = ASP.NET Core Identity's built-in HTTP API (`AddIdentityApiEndpoints<ApplicationUser>().AddEntityFrameworkStores<AppDbContext>()`, `MapIdentityApi<ApplicationUser>()` under `/auth`); browser flow uses the built-in `Identity.Application` cookie via `POST /auth/login?useCookies=true`, verified end-to-end. No custom JWT, refresh-token store, or custom login/register/logout handler exists (logout is a two-line `SignInManager.SignOutAsync()` adapter, also verified end-to-end) | Explicit architecture review | Infrastructure.Authentication |
-| AUTH-P10 | PROVISIONAL | `Identity.Application` cookie kept at ASP.NET Core's default `SameSite=Lax` / `Secure=SameAsRequest` / `HttpOnly=true`; not overridden | Next.js frontend deployment/origin topology is defined (same-site vs cross-site to the API decides whether `SameSite=None; Secure` and CORS-with-credentials become necessary) | Infrastructure.Authentication / future Next.js deployment |
+| AUTH-P09 | ACCEPTED | Human authentication will use ASP.NET Core Identity's built-in HTTP API and browser cookie flow; no custom JWT, refresh-token store, or custom login/register implementation | Authentication implementation and verification | Infrastructure.Authentication |
+| AUTH-P10 | PROVISIONAL | Prefer secure ASP.NET Core Identity cookie defaults; exact SameSite/Secure/CORS configuration is not implemented or finalized | Next.js frontend deployment/origin topology is defined | Infrastructure.Authentication / future Next.js deployment |
 | AUTH-D01 | DEFERRED | Full Permission catalogue | First authorized operation defines its minimum Permission; expand only per real operation | Business operations |
 | AUTH-D02 | DEFERRED | Full Boundary catalogue | A real operation cannot use an accepted concrete Boundary | Business resources |
 | AUTH-D03 | DEFERRED | ContentProgram Boundary | Same Subject needs different grants across Content Programs | Ventures / Content |
@@ -220,7 +220,7 @@ HTTP, AI Tool, Agent, Automation, Event, and Internal triggers must reach the sa
 9. Verify CreateContentProgram authorization end to end.
 10. Expose its HTTP endpoint only after authentication and authorization are enforced.
 
-Step 1 scope note: the human authentication technical foundation (ASP.NET Core Identity, EF store, `identity.*` schema) and the default/fallback HTTP authentication transport are both Implemented. Transport = ASP.NET Core Identity's built-in HTTP API (`AddIdentityApiEndpoints`/`MapIdentityApi<ApplicationUser>` under `/auth`, browser cookie via `?useCookies=true`); see `AUTH-P09` (ACCEPTED) and `AUTH-P10` (PROVISIONAL, cookie `SameSite` pending Next.js topology). No custom JWT, refresh-token infrastructure, or custom login/register/logout handler exists.
+Implementation state: human authentication, Identity persistence, cookie transport, Identity endpoints, current-subject resolution, and authorization are Not Implemented.
 
 Do not implement Team, ChannelAccount, delegation, or cross-module authorization before their concrete revisit triggers.
 
@@ -344,7 +344,7 @@ Later AI/search needs may use pgvector, embeddings, PostgreSQL full-text search,
 - One PostgreSQL database.
 - One `AppDbContext`.
 - One migration sequence, EF model snapshot, and migration history.
-- Module-based PostgreSQL schemas: `identity.*` for Infrastructure authentication persistence, plus `ventures.*`, `research.*`, `content.*`, and `distribution.*` for business modules.
+- Module-based PostgreSQL schemas: `ventures.*`, `research.*`, `content.*`, and `distribution.*` for current business modules. Future Infrastructure authentication persistence will use `identity.*`; it is not currently part of the EF model.
 - Relational identifiers use a project-wide snake_case naming convention; explicit database names are reserved for intentional deviations.
 - `AppDbContext` is a technical composition point, not a business module.
 - Database provider and naming-convention options are owned by Infrastructure registration and invoked by the API composition root; `AppDbContext` only composes the EF model.
@@ -647,6 +647,22 @@ COMPLETED:
 - Multi-project Modular Monolith physical architecture refactor.
 - Host-driven EF configuration and multi-assembly validator composition.
 - ProjectReference boundary verification and EF design-time tooling verification.
+
+Current implementation state:
+
+- Authentication: Not Implemented.
+- Identity persistence and `identity.*` EF model: Not Implemented.
+- Cookie authentication and Identity HTTP endpoints: Not Implemented.
+- Current user/subject or invocation identity context: Not Implemented.
+- Authorization and `AuthorizationBehavior`: Not Implemented.
+- `AppDbContext`: Implemented as a normal EF Core DbContext composing business-module configurations only.
+- CreateContentProgram Command, CommandResponse, and CommandValidator: Implemented; Handler, Request, and Endpoint: Not Implemented.
+- No migration or database update has been created.
+- Authentication-free baseline: restore and build are clean; EF tooling resolves `AppDbContext`; no Identity model is present.
+
+## Next Step
+
+NEXT TASK: Design and implement the human authentication foundation from this clean baseline. Do not implement business authorization in the same step.
 
 ## Resume Instruction
 
