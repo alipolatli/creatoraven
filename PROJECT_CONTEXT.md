@@ -135,7 +135,7 @@ The earlier `MapIdentityApi` and `Identity.Application` cookie approach is SUPER
 
 `Creatoraven.Infrastructure.Execution.Invocation` — trigger-independent runtime identity, not `HttpContext`-bound. An Execution concern; Authorization is a future consumer.
 
-- `InvocationContext`: init-only record with `InvocationTrigger: InvocationTrigger` and nested `Subject: AuthorizationSubject?`. `InvocationTrigger`: `Http, AiTool, Agent, Automation, Event, Internal`. Its nested runtime `AuthorizationSubject` value contains `Id: Guid` + the shared `SubjectKind: User | Workload`. The runtime value is distinct from the persistent `AuthorizationSubject` entity and carries no Role/Permission.
+- `InvocationContext`: init-only record with `InvocationTrigger: InvocationTrigger` and nullable runtime `AuthorizationSubject`. `InvocationTrigger`: `Http, AiTool, Agent, Automation, Event, Internal`. The runtime authorization-subject value contains `Id: Guid` + the shared `SubjectKind: User | Workload`; it is distinct from the persistent entity and carries no Role/Permission.
 - `IInvocationContextAccessor` is read-only (`Current` get). `InvocationContextAccessor` backs it and adds `internal Initialize(...)` — only code inside `Creatoraven.Infrastructure` can initialize; module assemblies can only read `Current`. Scoped DI (`AddInvocationContext()`): one instance per invocation, no static state/AsyncLocal/service locator. Second `Initialize`, or `Current` before `Initialize`, throws.
 - `HttpInvocationContextMiddleware` (`UseCreatoravenInvocationContext()`, after `UseAuthentication()`) is the only implemented trigger. Resolves the user id via `UserManager.GetUserId` (Identity's configured claim, no DB query); anonymous, malformed, or `Guid.Empty` -> `Subject = null`.
 - AI Tool/Agent/Automation/Event Workload resolution and `AuthorizationBehavior` are not implemented. A future autonomous adapter must resolve a provisioned active Workload subject and initialize `InvocationContext` in its own scope without `HttpContext`; an Agent entering the workflow must not silently replace that Subject.
@@ -152,7 +152,7 @@ Naming direction is `module.resource.action`, for example `ventures.content-prog
 
 CreateContentProgram requires the accepted Ventures-owned permission `ventures.content-program.create` on its Venture resource/boundary.
 
-The first Ventures permission catalogue entry is implemented in code as `VenturesPermissions.CreateContentProgram`. Permissions remain code-defined; there is no Permission entity or table.
+The permission catalogue and Ventures authorization implementation are currently parked. Permissions remain code-defined conceptually; no Permission entity or table is implemented.
 
 V1 has no permission inheritance, implication graph, hidden `manage -> create/update/delete` expansion, or primary direct-user permission grants. Do not create generic permissions merely to simplify authorization infrastructure.
 
@@ -172,7 +172,7 @@ Venture is an ACCEPTED concrete authorization Boundary because Subjects may have
 
 Operations should identify business Resources where possible. The owning module's authorization logic may resolve a Resource to its applicable Boundary, such as `ContentWork:847 -> Venture:KidsWorld`. Features should not hard-code generic boundary topology. No automatic boundary hierarchy engine is planned.
 
-Role Assignment associates an Authorization Subject with a Role and a concrete Boundary. The implemented Ventures persistence foundation is `VentureRole`, `VentureRolePermission`, and `VentureRoleAssignment`; assignment uses concrete foreign keys to `identity.authorization_subjects`, `ventures.venture_roles`, and `ventures.venture`. It stores neither SubjectKind nor VentureId on the Role. Do not create separate User/Workload assignments, a `SubjectId + SubjectKind` polymorphic reference, or a generic boundary table.
+Role Assignment conceptually associates an Authorization Subject with a Role and a concrete Boundary. For Ventures, the accepted direction remains Subject + Venture Role + concrete Venture, without SubjectKind on the assignment or VentureId on the Role. Its persistence and permission evaluation are parked and Not Implemented. Do not create separate User/Workload assignments, a `SubjectId + SubjectKind` polymorphic reference, or a generic boundary table.
 
 ### Teams and Effective Authorization
 
@@ -263,15 +263,15 @@ HTTP, AI Tool, Agent, Automation, Event, and Internal triggers must reach the sa
 1. Add human authentication with ASP.NET Core Identity and decide default/fallback HTTP authentication behavior.
 2. Add minimum invocation identity context: authenticated `ClaimsPrincipal` access and current User Subject resolution only.
 3. Implement trusted User and Workload provisioning over the shared authorization-subject root.
-4. Define the minimum code Permission catalogue mechanism, Role, and RolePermission.
-5. Authorization Subject + Role + concrete Venture persistence implemented; role-management and grant-management use-cases remain unimplemented.
-6. Spike the first ASP.NET Core requirement/handler with Resource-to-Venture resolution and `IAuthorizationService`.
+4. Define the minimum code Permission catalogue mechanism, Role, and RolePermission when authorization work resumes.
+5. Implement Authorization Subject + Role + concrete Venture persistence when authorization work resumes.
+6. Spike the first ASP.NET Core requirement/handler with Resource-to-Venture resolution and `IAuthorizationService` when authorization work resumes.
 7. Decide authorization rejection transport without a generic `ErrorOr<T>` hack.
 8. Implement the thin `AuthorizationBehavior` bridge.
 9. Verify CreateContentProgram authorization end to end.
 10. Expose its HTTP endpoint only after authentication and authorization are enforced.
 
-Implementation state: Identity persistence/runtime, JWT Bearer registration, minimal JWT login, persistent User/Workload subject model, User HTTP Subject resolution, and minimum Ventures role/permission/assignment persistence are Implemented in code. No migration exists. Trusted User/Workload provisioning, role/grant management, autonomous Workload resolution, active-subject enforcement for already-issued tokens, and authorization evaluation are Not Implemented.
+Implementation state: Identity persistence/runtime, JWT Bearer registration, minimal JWT login, persistent User/Workload subject model, and User HTTP Subject resolution are Implemented in code. No migration exists. Ventures-specific authorization persistence/evaluation has been removed and parked. Trusted User/Workload provisioning, role/grant management, autonomous Workload resolution, active-subject enforcement for already-issued tokens, and authorization evaluation are Not Implemented.
 
 Do not implement Team, ChannelAccount, delegation, or cross-module authorization before their concrete revisit triggers.
 
@@ -697,7 +697,7 @@ COMPLETED:
 - Ventures EF Core/Npgsql mapping v1 and metadata verification.
 - Naming-convention refactor.
 - Module/vertical-feature repository organization.
-- Ventures business-concept locality refactor (`Venture`, `ContentProgram/CreateContentProgram`, and module-root `Authorization/Role` and `Authorization/Assignment`).
+- Ventures business-concept locality refactor (`Venture` and `ContentProgram/CreateContentProgram`).
 - Ventures module registration entry point.
 - Database documentation convention applied to Ventures mappings.
 - Command/Query and martinothamar/Mediator execution direction.
@@ -719,8 +719,8 @@ Current implementation state:
 - Trusted User/Workload provisioning: Not Implemented; no public `/auth/register` endpoint exists.
 - Current user/subject or invocation identity context: Implemented for the Http trigger (`InvocationContext`, `IInvocationContextAccessor`, `HttpInvocationContextMiddleware`), Scoped per invocation; runtime kinds support User and Workload, while non-HTTP Workload resolution is Not Implemented.
 - Persistent authorization-subject foundation: Implemented in the EF model with `identity.authorization_subjects`, shared-PK `identity.users`, and shared-PK `identity.workloads`; no migration has been created.
-- Ventures authorization persistence foundation: Implemented with code-defined `ventures.content-program.create`, `VentureRole`, composite `VentureRolePermission`, and central-subject `VentureRoleAssignment`; authorization evaluation and management use-cases are Not Implemented.
-- Authorization and `AuthorizationBehavior`: Not Implemented.
+- Ventures-specific authorization persistence and permission evaluation: Parked and Not Implemented; accepted conceptual decisions remain documented for later resumption.
+- Application-level `AuthorizationBehavior`: Not Implemented.
 - `AppDbContext`: Implemented as the single role-less Identity and business-module EF composition context.
 - CreateContentProgram Command, CommandResponse, and CommandValidator: Implemented; Handler, Request, and Endpoint: Not Implemented.
 - No migration or database update has been created.
@@ -730,7 +730,7 @@ Current implementation state:
 
 ## Next Step
 
-NEXT TASK: Implement Ventures permission evaluation for CreateContentProgram.
+NEXT TASK: Authorization work is parked. Continue only with an explicitly requested non-authorization task; do not expose a production write endpoint until authorization work resumes.
 
 ## Resume Instruction
 

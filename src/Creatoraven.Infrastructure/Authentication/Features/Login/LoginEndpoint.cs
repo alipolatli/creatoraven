@@ -1,4 +1,5 @@
 using Creatoraven.Infrastructure.Authorization;
+using Creatoraven.Infrastructure.Execution.Invocation;
 using Creatoraven.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -49,7 +50,7 @@ public static class LoginEndpoint
             return Results.Unauthorized();
         }
 
-        var hasActiveUserSubject = await dbContext.Set<AuthorizationSubject>()
+        var hasActiveUserSubject = await dbContext.Set<Authorization.AuthorizationSubject>()
             .AnyAsync(
                 x => x.Id == user.Id
                     && x.SubjectKind == SubjectKind.User

@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using Creatoraven.Infrastructure.Authentication;
-using Creatoraven.Infrastructure.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -20,13 +19,13 @@ public sealed class HttpInvocationContextMiddleware(RequestDelegate next)
             new InvocationContext
             {
                 InvocationTrigger = InvocationTrigger.Http,
-                Subject = subject
+                AuthorizationSubject = subject
             });
 
         await next(httpContext);
     }
 
-    private static InvocationContext.AuthorizationSubject? ResolveSubject(
+    private static AuthorizationSubject? ResolveSubject(
         ClaimsPrincipal principal,
         UserManager<ApplicationUser> userManager)
     {
@@ -38,7 +37,7 @@ public sealed class HttpInvocationContextMiddleware(RequestDelegate next)
         var userId = userManager.GetUserId(principal);
 
         return Guid.TryParse(userId, out var id) && id != Guid.Empty
-            ? new InvocationContext.AuthorizationSubject
+            ? new AuthorizationSubject
             {
                 Id = id,
                 SubjectKind = SubjectKind.User
