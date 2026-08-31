@@ -23,7 +23,7 @@ public static class InfrastructureRegistration
 
         services.AddDbContext<AppDbContext>(x =>
             ConfigureCreatoravenDatabase(x, connectionString));
-        services.AddCreatoravenAuthentication();
+        services.AddCreatoravenAuthentication(configuration);
 
         return services;
     }

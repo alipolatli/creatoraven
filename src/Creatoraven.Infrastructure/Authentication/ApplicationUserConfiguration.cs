@@ -1,3 +1,4 @@
+using Creatoraven.Infrastructure.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -11,6 +12,11 @@ public sealed class ApplicationUserConfiguration : IEntityTypeConfiguration<Appl
 
         builder.Property(x => x.Id)
             .ValueGeneratedNever()
-            .HasComment("Uniquely identifies the human user account.");
+            .HasComment("Identifies the human user account and its authorization subject.");
+
+        builder.HasOne<AuthorizationSubject>()
+            .WithOne()
+            .HasForeignKey<ApplicationUser>(x => x.Id)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

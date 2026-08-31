@@ -1,4 +1,4 @@
-namespace Creatoraven.Modules.Ventures;
+namespace Creatoraven.Modules.Ventures.Venture;
 
 public sealed class Venture
 {

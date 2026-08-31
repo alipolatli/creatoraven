@@ -1,4 +1,4 @@
-namespace Creatoraven.Modules.Ventures;
+namespace Creatoraven.Modules.Ventures.ContentProgram;
 
 public sealed class ContentProgram
 {

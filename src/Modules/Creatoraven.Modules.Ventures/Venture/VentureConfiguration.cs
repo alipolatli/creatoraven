@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Creatoraven.Modules.Ventures;
+namespace Creatoraven.Modules.Ventures.Venture;
 
 public sealed class VentureConfiguration : IEntityTypeConfiguration<Venture>
 {

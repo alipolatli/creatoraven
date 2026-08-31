@@ -1,7 +1,7 @@
 using ErrorOr;
 using Mediator;
 
-namespace Creatoraven.Modules.Ventures.Features.CreateContentProgram;
+namespace Creatoraven.Modules.Ventures.ContentProgram.CreateContentProgram;
 
 #pragma warning disable MSG0005 // The handler is the next incremental implementation step.
 public sealed record CreateContentProgramCommand

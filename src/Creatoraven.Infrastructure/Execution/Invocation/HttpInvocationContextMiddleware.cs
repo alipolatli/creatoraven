@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Creatoraven.Infrastructure.Authentication;
+using Creatoraven.Infrastructure.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -18,7 +19,7 @@ public sealed class HttpInvocationContextMiddleware(RequestDelegate next)
         invocationContextAccessor.Initialize(
             new InvocationContext
             {
-                Trigger = InvocationContext.InvocationTrigger.Http,
+                InvocationTrigger = InvocationTrigger.Http,
                 Subject = subject
             });
 
@@ -40,7 +41,7 @@ public sealed class HttpInvocationContextMiddleware(RequestDelegate next)
             ? new InvocationContext.AuthorizationSubject
             {
                 Id = id,
-                Kind = InvocationContext.AuthorizationSubjectKind.User
+                SubjectKind = SubjectKind.User
             }
             : null;
     }
@@ -48,7 +49,7 @@ public sealed class HttpInvocationContextMiddleware(RequestDelegate next)
 
 public static class HttpInvocationContextMiddlewareExtensions
 {
-    public static IApplicationBuilder UseCreatoravenInvocationContext(
+    public static IApplicationBuilder UseInvocationContext(
         this IApplicationBuilder app)
     {
         return app.UseMiddleware<HttpInvocationContextMiddleware>();

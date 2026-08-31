@@ -1,7 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using VentureEntity = Creatoraven.Modules.Ventures.Venture.Venture;
 
-namespace Creatoraven.Modules.Ventures;
+namespace Creatoraven.Modules.Ventures.ContentProgram;
 
 public sealed class ContentProgramConfiguration : IEntityTypeConfiguration<ContentProgram>
 {
@@ -49,7 +50,7 @@ public sealed class ContentProgramConfiguration : IEntityTypeConfiguration<Conte
             .HasConversion<string>()
             .HasComment("Represents the current lifecycle state of the content program.");
 
-        builder.HasOne<Venture>()
+        builder.HasOne<VentureEntity>()
             .WithMany()
             .HasForeignKey(x => x.VentureId)
             .OnDelete(DeleteBehavior.Restrict);

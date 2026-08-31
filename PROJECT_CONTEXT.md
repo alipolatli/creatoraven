@@ -4,21 +4,19 @@ This file is the concise source of truth for accepted architecture decisions and
 
 ## 1. Product Purpose
 
-Creatoraven is not a SaaS product. It is an owner-operated, AI-assisted content production and monetization platform.
+Creatoraven is not a SaaS product or a simple AI content generator. It is an owner-operated, AI-supported, feedback-driven, and largely autonomous content operating system.
 
-Through multiple Ventures, Creatoraven aims to:
+Each active Venture is continuously operated through this business loop:
 
-- Produce content in formats such as articles, images, videos, shorts, and scripts.
-- Publish content across different channels.
-- Generate views, traffic, advertising, affiliate, and sponsor revenue.
-- Use publication results to improve future content decisions.
+```text
+Venture -> Research -> Content Program strategy -> Content production
+-> Distribution -> Performance / Revenue -> AI Evaluation
+-> Research / Content Program / Content strategy adaptation -> repeat
+```
 
-Example Ventures:
+The system must continuously discover opportunities, research, create and optimize Content Programs, produce and distribute content, measure performance and realized revenue, and adapt future work from observed results. Routine work such as a later episode must not require Ali to issue a new prompt each time.
 
-- KidsWorld
-- CommerceMedia
-- DevArchitecture
-- TravelStories
+Canonical Venture examples are Kids Entertainment Media, Developer Media, English Learning Media, Commerce Media, and Southeast Asia Travel Media—provided each is a real economic/optimization boundary.
 
 ## 2. Accepted Business Modules
 
@@ -28,6 +26,21 @@ Example Ventures:
 - Distribution
 
 A new business module may be added only when an independent business purpose, ownership, and result emerge. Technical complexity or a separate lifecycle alone is not sufficient.
+
+Ownership:
+
+- **Ventures:** Venture, Content Program, and long-term program strategy.
+- **Research:** Continuous research, evidence, findings, and opportunities.
+- **Content:** Concrete content planning and production lifecycle.
+- **Distribution:** Channel/account, publication lifecycle, publication performance, and realized monetization.
+
+AI, Agent, Automation, Workflow, Strategy, Performance, Monetization, and Optimization are not additional top-level business modules. Performance and realized monetization remain in Distribution.
+
+### Research Scope
+
+Research always belongs to a Venture context. Venture-level Research studies broad audience/market opportunities, new Content Program opportunities, and general strategy signals. ContentProgram-level Research supplies narrower evidence and findings for a specific production program.
+
+Conceptual scope: `VentureId` is required and `ContentProgramId` is optional. Do not introduce a generic `ScopeType` / `ScopeId`. The Research entity model is not yet designed.
 
 ## 3. Supporting AI Capability
 
@@ -47,14 +60,26 @@ Orchestration will initially be code-defined. There is no generic workflow engin
 
 Future .NET AI integrations should prefer `Microsoft.Extensions.AI` for common AI primitives and Microsoft Agent Framework when genuinely agentic orchestration is required. AI tools and workflows must call the same application Commands/Queries as other entry points; they do not own or bypass business rules. Do not add these frameworks before a real AI use-case requires them.
 
+AI may discover Venture opportunities, create Draft Ventures, prepare Draft strategy/metadata, and propose activation or closure. In V1, activating or closing a Venture remains human authority. Inside an active Venture's authorized autonomous loop, AI may act more broadly through backend-controlled operations. AI/LLM is never business authority: every proposed action or tool request still passes backend authorization and business invariants.
+
 ## 4. Workflow / Automation Distinction
 
-- **AI Capability:** Performs technical AI operations.
-- **Use-case AI Orchestration:** Coordinates the AI steps required by one business use-case.
-- **Business Workflow:** Coordinates multiple business operations.
-- **Automation:** Determines when, or from which trigger, a workflow or use-case runs.
+- **Automation:** Determines when or from which trigger work starts.
+- **Workflow:** Defines the business steps followed after work starts.
+- **Agent:** Makes or proposes an AI-supported choice at an uncertain decision point.
+- **Tool:** Exposes a constrained backend capability that an Agent may request.
+- **AI Capability:** Supplies generic provider/model invocation, tool-calling, structured-output, and media-generation mechanics.
+- **Business AI Orchestration:** Coordinates use-case-specific AI steps and belongs to the owning module/use-case.
 
 Their detailed infrastructure models have not been designed.
+
+Creatoraven has three accepted execution models:
+
+- **Human-driven:** HTTP invocation with `Subject = User(Ali)`.
+- **Human-triggered AI:** AI-assisted execution still uses `Subject = User(Ali)`; Agent/Tool is not a separate authority.
+- **Autonomous system execution:** Scheduler/Event starts continuous Research, Content, Distribution, or optimization workflows without a new human prompt. This is a real product requirement and requires a future Service/Workload authorization subject.
+
+Jobs, episodes, workflows, Agents, Automations, and Events do not each become separate identities. Trigger and Subject remain distinct. An Agent joining an existing workflow does not automatically change its invocation origin or Subject.
 
 ## 5. Authentication / Authorization V1
 
@@ -91,25 +116,31 @@ Trigger, Identity, Authenticated Principal, Authorization Subject, and Delegatio
 
 - A User may be both an authenticated principal and an authorization subject.
 - A Team may receive role assignments but is not a runtime principal.
-- System/Service identities are workload identities and need not be modeled as human Identity users.
+- Autonomous execution requires a non-human Service/Workload authorization subject; it must not be modeled as a human Identity user.
 - An LLM is not an identity, subject, authority, or permission source.
 - A Trigger identifies how execution started; it is neither identity nor permission.
 - Delegation must preserve the real authenticated principal and be explicit and auditable.
 
+User and Workload are the accepted persistent authorization-subject kinds. `identity.authorization_subjects` is the central grantable root (`Id`, `Kind`, `Status`); `ApplicationUser` and `Workload` use shared primary keys that are also foreign keys to that root. Agent, Automation, Event, Job, and Workflow remain execution mechanics, not Subject kinds. Workload provisioning and granularity remain unresolved.
+
 ASP.NET Core Identity owns human accounts, credentials, login, external login, and account security. Its Role/Claim store is not the source of truth for Creatoraven business roles, permissions, boundaries, or assignments.
 
-ASP.NET Core Identity and authentication are application-wide technical capabilities owned by `Creatoraven.Infrastructure.Authentication`. There is no Identity business module or `Creatoraven.Modules.Identity` project. Identity persistence uses the shared `AppDbContext`, a role-less `IdentityUserContext<ApplicationUser, Guid>`, and the `identity.*` schema without making ASP.NET Core Identity roles the business-authorization source of truth. Identity persistence, runtime services, built-in HTTP Identity endpoints, and browser cookie authentication are Implemented; Creatoraven business authorization is Not Implemented.
+ASP.NET Core Identity and authentication are application-wide technical capabilities owned by `Creatoraven.Infrastructure.Authentication`. There is no Identity business module or `Creatoraven.Modules.Identity` project. Identity persistence uses the shared `AppDbContext`, a role-less `IdentityUserContext<ApplicationUser, Guid>`, and the `identity.*` schema without making ASP.NET Core Identity roles the business-authorization source of truth.
 
-The built-in `/auth/register` endpoint is currently public. This conflicts with Creatoraven's owner-operated product model and must be constrained before production exposure; do not treat the current endpoint set as production-ready account provisioning.
+Human HTTP authentication uses ASP.NET Core Identity Core for user/password/account mechanics and JWT Bearer as the transport. JWT issuer, audience, signing key, and access-token lifetime are configuration-driven; source code contains no signing secret. The only implemented authentication endpoint is `POST /auth/login`. It returns a token only after password validation and confirmation that the matching persistent User subject is Active. Tokens contain user identity claims, never business Roles, Permissions, grants, Teams, or Boundaries.
+
+The earlier `MapIdentityApi` and `Identity.Application` cookie approach is SUPERSEDED. Public self-registration is not exposed. Trusted User and Workload provisioning are required but Not Implemented. Refresh tokens, recovery, confirmation, and 2FA flows are also Not Implemented.
 
 ### Runtime Subject and Invocation Context (V1)
 
 `Creatoraven.Infrastructure.Execution.Invocation` — trigger-independent runtime identity, not `HttpContext`-bound. An Execution concern; Authorization is a future consumer.
 
-- `InvocationContext`: init-only record with nested `Trigger: InvocationTrigger` and `Subject: AuthorizationSubject?`. `InvocationTrigger`: `Http, AiTool, Agent, Automation, Event, Internal`. `AuthorizationSubject`: nested record, `Id: Guid` + `Kind: AuthorizationSubjectKind` (V1: `User` only). No EF entity, no Role/Permission.
+- `InvocationContext`: init-only record with `InvocationTrigger: InvocationTrigger` and nested `Subject: AuthorizationSubject?`. `InvocationTrigger`: `Http, AiTool, Agent, Automation, Event, Internal`. Its nested runtime `AuthorizationSubject` value contains `Id: Guid` + the shared `SubjectKind: User | Workload`. The runtime value is distinct from the persistent `AuthorizationSubject` entity and carries no Role/Permission.
 - `IInvocationContextAccessor` is read-only (`Current` get). `InvocationContextAccessor` backs it and adds `internal Initialize(...)` — only code inside `Creatoraven.Infrastructure` can initialize; module assemblies can only read `Current`. Scoped DI (`AddInvocationContext()`): one instance per invocation, no static state/AsyncLocal/service locator. Second `Initialize`, or `Current` before `Initialize`, throws.
 - `HttpInvocationContextMiddleware` (`UseCreatoravenInvocationContext()`, after `UseAuthentication()`) is the only implemented trigger. Resolves the user id via `UserManager.GetUserId` (Identity's configured claim, no DB query); anonymous, malformed, or `Guid.Empty` -> `Subject = null`.
-- AI Tool/Agent/Automation/Event resolution and `AuthorizationBehavior` are not implemented; a future adapter just initializes `InvocationContext` in its own scope, no `HttpContext` needed.
+- AI Tool/Agent/Automation/Event Workload resolution and `AuthorizationBehavior` are not implemented. A future autonomous adapter must resolve a provisioned active Workload subject and initialize `InvocationContext` in its own scope without `HttpContext`; an Agent entering the workflow must not silently replace that Subject.
+
+Login-time subject-status validation is insufficient for already-issued tokens. The future authorization execution path must enforce that the current persistent subject remains Active before granting business access.
 
 Module authorization must depend only on `IInvocationContextAccessor`/`InvocationContext`, never `ClaimsPrincipal`/`HttpContext`.
 
@@ -118,6 +149,10 @@ Module authorization must depend only on `IInvocationContextAccessor`/`Invocatio
 A Permission is a code-defined atomic business capability owned by its business module. Permission semantics cannot be invented dynamically in the database. DB-managed Roles may reference only known code-defined permission keys.
 
 Naming direction is `module.resource.action`, for example `ventures.content-program.create`, `content.work.read`, and `distribution.publication.publish`; exact naming is verified when the first catalogue is implemented.
+
+CreateContentProgram requires the accepted Ventures-owned permission `ventures.content-program.create` on its Venture resource/boundary.
+
+The first Ventures permission catalogue entry is implemented in code as `VenturesPermissions.CreateContentProgram`. Permissions remain code-defined; there is no Permission entity or table.
 
 V1 has no permission inheritance, implication graph, hidden `manage -> create/update/delete` expansion, or primary direct-user permission grants. Do not create generic permissions merely to simplify authorization infrastructure.
 
@@ -133,11 +168,11 @@ Subject + Role + Concrete Boundary -> Grants
 
 Concrete boundary semantics belong to the owning business module. Prefer module-owned boundaries and concrete foreign keys over a generic `ScopeType + ScopeId` persistence model.
 
-Strong current boundary candidates are Venture and ChannelAccount. A level becomes a boundary candidate when the same Subject's permissions on two resources at that level must vary independently. ContentProgram, ContentWork, and Research-specific boundaries are not yet justified.
+Venture is an ACCEPTED concrete authorization Boundary because Subjects may have independent grants across economically independent Ventures. ChannelAccount remains a provisional future candidate. A level becomes a boundary candidate when the same Subject's permissions on two resources at that level must vary independently. ContentProgram, ContentWork, and Research-specific boundaries are not yet justified.
 
 Operations should identify business Resources where possible. The owning module's authorization logic may resolve a Resource to its applicable Boundary, such as `ContentWork:847 -> Venture:KidsWorld`. Features should not hard-code generic boundary topology. No automatic boundary hierarchy engine is planned.
 
-Role Assignment conceptually associates a User, Team, or System/Service Subject with a Role and a concrete Boundary. Preferred persistence direction is module-owned assignment data with real boundary foreign keys, such as VentureRoleAssignment and ChannelAccountRoleAssignment; exact schema is not decided.
+Role Assignment associates an Authorization Subject with a Role and a concrete Boundary. The implemented Ventures persistence foundation is `VentureRole`, `VentureRolePermission`, and `VentureRoleAssignment`; assignment uses concrete foreign keys to `identity.authorization_subjects`, `ventures.venture_roles`, and `ventures.venture`. It stores neither SubjectKind nor VentureId on the Role. Do not create separate User/Workload assignments, a `SubjectId + SubjectKind` polymorphic reference, or a generic boundary table.
 
 ### Teams and Effective Authorization
 
@@ -193,17 +228,18 @@ HTTP, AI Tool, Agent, Automation, Event, and Internal triggers must reach the sa
 | AUTH-A05 | ACCEPTED | User direct Role grants and Team Role grants compose; default deny; no explicit deny initially | Explicit-deny revisit trigger occurs | Team / Assignments |
 | AUTH-A06 | ACCEPTED | Operations define one or more code-defined requirements with ALL semantics and may compose cross-module permissions | First real ANY requirement | Operations |
 | AUTH-A07 | ACCEPTED | Thin AuthorizationBehavior bridges Mediator to IAuthorizationService; Identity Role is not business authorization source of truth | AuthorizationBehavior implementation review | Execution / Identity |
-| AUTH-P01 | PROVISIONAL | Venture is a concrete Boundary | Implementing CreateContentProgram authorization | Ventures |
+| AUTH-A08 | ACCEPTED | Autonomous execution requires a non-human Service/Workload authorization subject; Trigger/Agent/Workflow is not that Subject | Explicit product architecture review | Automation / Operations |
+| AUTH-P01 | ACCEPTED | Venture is a concrete economic optimization and authorization Boundary | A real use-case disproves independent Venture-level grants | Ventures |
 | AUTH-P02 | PROVISIONAL | ChannelAccount is a concrete Boundary | Distribution introduces its first real channel/account operation | Distribution |
-| AUTH-P03 | PROVISIONAL | Boundary assignments use module-owned tables with concrete foreign keys | Designing the first Venture Role Assignment persistence | Boundary-owning module |
+| AUTH-P03 | ACCEPTED | Venture Role Assignment conceptually references the central Authorization Subject and a concrete Venture; a User-only assignment is not used | A real Ventures authorization use-case disproves the shared Subject assignment | Ventures / Authorization Subject |
 | AUTH-P04 | PROVISIONAL | Resource-to-Boundary resolution belongs to owning-module authorization logic | Implementing CreateContentProgram authorization, then the first indirect Resource-to-Venture case | Owning module |
-| AUTH-P05 | PROVISIONAL | A common Subject representation links User, Team, and System/Service grants | Designing minimum authentication/access-control persistence | Identity / Access control |
+| AUTH-P05 | ACCEPTED | Persistent root is `identity.authorization_subjects`; `ApplicationUser` and `Workload` use shared-PK FKs; runtime Subject supports User and Workload | Explicit subject-model architecture review | Autonomous execution / Access control |
 | AUTH-P06 | PROVISIONAL | Permission-to-boundary-family compatibility is validated | Implementing the first Role creation/editing use-case | Roles / Permission catalogue |
 | AUTH-P07 | PROVISIONAL | AuthorizationBehavior contract and rejection transport | After the first IAuthorizationService requirement spike and before AuthorizationBehavior implementation | Execution / Error model |
 | AUTH-P08 | PROVISIONAL | Cross-module composition uses ASP.NET requirements and module-owned handlers | First operation genuinely requires permissions owned by multiple modules | Multiple business modules |
-| AUTH-P09 | ACCEPTED | Human authentication uses ASP.NET Core Identity's built-in HTTP API and `Identity.Application` browser cookie flow; no custom JWT, refresh-token store, or custom login implementation | Explicit authentication architecture review | Infrastructure.Authentication |
-| AUTH-P10 | PROVISIONAL | Prefer secure ASP.NET Core Identity cookie defaults; exact SameSite/Secure/CORS configuration is not implemented or finalized | Next.js frontend deployment/origin topology is defined | Infrastructure.Authentication / future Next.js deployment |
-| AUTH-P11 | PROVISIONAL | Built-in `/auth/register` is mapped and public; this is not acceptable as final owner-operated account provisioning | Before production exposure or the first real account-provisioning workflow | Infrastructure.Authentication / Product access |
+| AUTH-P09 | ACCEPTED | Human HTTP authentication uses Identity Core plus configuration-driven JWT Bearer; the MapIdentityApi/cookie approach is superseded | Explicit authentication architecture review | Infrastructure.Authentication |
+| AUTH-P11 | ACCEPTED | Public self-registration is not exposed; Users and Workloads require trusted provisioning | Explicit owner-operated product decision | Infrastructure.Authentication / Product access |
+| AUTH-P12 | PROVISIONAL | Workload identity granularity is defined during trusted provisioning; jobs/workflows/agents never become identities by default | First trusted Workload provisioning use-case | Autonomous execution |
 | AUTH-D01 | DEFERRED | Full Permission catalogue | First authorized operation defines its minimum Permission; expand only per real operation | Business operations |
 | AUTH-D02 | DEFERRED | Full Boundary catalogue | A real operation cannot use an accepted concrete Boundary | Business resources |
 | AUTH-D03 | DEFERRED | ContentProgram Boundary | Same Subject needs different grants across Content Programs | Ventures / Content |
@@ -219,28 +255,29 @@ HTTP, AI Tool, Agent, Automation, Event, and Internal triggers must reach the sa
 | AUTH-D13 | DEFERRED | Cross-request authorization caching | Measured authorization workload requires caching and invalidation/versioning is designed | Operations |
 | AUTH-D14 | DEFERRED | Exact authorization persistence schema | Minimum Subject, Role, Venture assignment, and authentication models are accepted | Persistence |
 | AUTH-D15 | DEFERRED | Exact authorization folder structure | First authorization components make change-locality and ownership concrete | Repository organization |
+| AUTH-D16 | DEFERRED | Active-subject enforcement for already-issued tokens in the authorization path | Before the first business operation is exposed with JWT authentication | Authorization execution |
 
 ### Minimum Implementation Order
 
 0. Repository housekeeping completed: temporary proof code is removed, the build is clean, and `MSG0005` remains local until the real Handler exists.
 1. Add human authentication with ASP.NET Core Identity and decide default/fallback HTTP authentication behavior.
 2. Add minimum invocation identity context: authenticated `ClaimsPrincipal` access and current User Subject resolution only.
-3. Define the minimum code Permission catalogue mechanism, Role, RolePermission, and Subject representation.
-4. Validate Venture as the first concrete Boundary through CreateContentProgram.
-5. Design the first concrete User + Role + Venture assignment; do not use `ScopeType + ScopeId`.
+3. Implement trusted User and Workload provisioning over the shared authorization-subject root.
+4. Define the minimum code Permission catalogue mechanism, Role, and RolePermission.
+5. Authorization Subject + Role + concrete Venture persistence implemented; role-management and grant-management use-cases remain unimplemented.
 6. Spike the first ASP.NET Core requirement/handler with Resource-to-Venture resolution and `IAuthorizationService`.
 7. Decide authorization rejection transport without a generic `ErrorOr<T>` hack.
 8. Implement the thin `AuthorizationBehavior` bridge.
 9. Verify CreateContentProgram authorization end to end.
 10. Expose its HTTP endpoint only after authentication and authorization are enforced.
 
-Implementation state: Identity persistence, runtime registration, built-in HTTP Identity endpoints, and cookie authentication are Implemented. Current-subject resolution and Creatoraven business authorization are Not Implemented. Public registration remains a production-security decision under `AUTH-P11`.
+Implementation state: Identity persistence/runtime, JWT Bearer registration, minimal JWT login, persistent User/Workload subject model, User HTTP Subject resolution, and minimum Ventures role/permission/assignment persistence are Implemented in code. No migration exists. Trusted User/Workload provisioning, role/grant management, autonomous Workload resolution, active-subject enforcement for already-issued tokens, and authorization evaluation are Not Implemented.
 
 Do not implement Team, ChannelAccount, delegation, or cross-module authorization before their concrete revisit triggers.
 
 ## 6. Ventures — Accepted Business Boundary
 
-Ventures owns the top-level business initiatives that aim to generate audience, traffic, views, and revenue through content.
+Ventures owns independently optimizable content businesses. A Venture is an economic optimization boundary organized around a coherent audience/market and monetization purpose. It owns Content Programs, research direction, positioning, and its performance/revenue feedback loop at the strategic level.
 
 Accepted core concepts:
 
@@ -249,9 +286,13 @@ Venture
 └── Content Program
 ```
 
-A Venture is the top-level business/content initiative, such as KidsWorld.
+A Venture is not a topic, platform, channel, or organizational container. YouTube, TikTok, and websites are Distribution concerns. Candidate Ventures include Kids Entertainment Media, Developer Media, English Learning Media, Commerce Media, and Southeast Asia Travel Media when their Content Programs meaningfully share audience/market, monetization logic, positioning, Research learnings, and performance learnings.
 
-A Content Program is a persistent production approach maintained under a Venture for repeated content production. Examples include Dino Adventures, Educational Shorts, Buying Guides, and Product Comparisons.
+Create a separate Venture when most of these are not shared or when joint AI optimization would not produce meaningful decisions. Venture is the business boundary of an autonomous optimization loop.
+
+Venture creation is tested by asking whether audience/market, monetization logic, positioning/brand, transferable Research/performance learnings, and joint AI optimization are meaningfully shared. Mostly negative answers indicate a separate Venture.
+
+A Content Program is the persistent, AI-supported production strategy repeatedly operated inside a Venture. It is not concrete content. For example, Kids Entertainment Media owns Dino Adventures, while Episode 1, Episode 2, and later episodes belong to Content; Developer Media may own Modern .NET, AI Development, and Software Architecture programs.
 
 A Content Program is not necessarily a Series. It may have series characteristics, but Series is not currently a separate generic model.
 
@@ -260,6 +301,8 @@ Ownership boundaries:
 - Candidate Topic/Idea and Content Work belong to Content.
 - Research findings and evidence belong to Research.
 - Publication, publication performance, and realized monetization belong to Distribution.
+
+AI may discover opportunities and create or prepare Draft Ventures. Draft is sufficient; do not add a VentureCandidate model. V1 activation, closure, and critical portfolio decisions remain human authority.
 
 ## 7. Ventures — Venture Context
 
@@ -315,7 +358,7 @@ Episode-to-episode story events and state belong to Content. For example, Episod
 
 ## 10. Cross-Venture Validation
 
-The generic Content Program concept was validated against KidsWorld, CommerceMedia, DevArchitecture, and TravelStories.
+The generic Content Program concept was validated against Kids Entertainment Media, Commerce Media, Developer Media, and Southeast Asia Travel Media.
 
 Generic information retained across these scenarios:
 
@@ -437,11 +480,13 @@ Prefer mature, actively maintained, production-proven libraries over custom infr
 Accepted principles:
 
 - Use a multi-project Modular Monolith with one deployable API host.
-- Organize by business module first and vertical feature inside each module.
+- Organize business modules by business-concept locality, with vertical feature slices inside the owning concept.
 - Keep files that change together close together.
-- Do not introduce a default Domain/Application/Infrastructure folder split.
-- Keep module-owned models and EF configurations together.
-- Keep feature-specific files in the corresponding feature folder and create only the files the use-case needs.
+- Keep an entity and its module-owned EF configuration together under their business concept.
+- Keep Command/Query, response, validator, handler, and real adapters together under the corresponding vertical feature; create only the files the use-case needs.
+- Do not create global technical-type folders such as Entities, Models, Configurations, Commands, Queries, Handlers, Validators, Endpoints, Services, Helpers, or Common.
+- Do not introduce Domain/Application/Infrastructure layering inside business modules.
+- Keep module-owned Authorization as a module-root concern when its semantics span multiple concepts.
 - Use explicit `Command` and `Query` terminology. Name handlers `CommandHandler` or `QueryHandler`, and responses `CommandResponse` or `QueryResponse`.
 - Create a Validator only when the Command/Query has real contract-validation rules.
 - Use martinothamar/Mediator's built-in Command/Query and handler abstractions; do not create custom request bases, mediator interfaces, or an operation executor.
@@ -534,7 +579,7 @@ SUPERSEDED: FluentValidation failures are not converted to generic `ErrorOr<T>` 
 
 ### Invocation and Observability
 
-Use a minimal typed InvocationContext containing InvocationId, TriggerType, EffectiveActor, and IdempotencyKey only when required. Do not use a generic metadata dictionary/context bag.
+The implemented scoped `InvocationContext` currently contains only Trigger and nullable Authorization Subject. Add InvocationId or IdempotencyKey only when a concrete operation requires them. Do not use a generic metadata dictionary/context bag.
 
 - InvocationId identifies one execution attempt.
 - TraceId represents the correlation/execution chain.
@@ -628,6 +673,7 @@ Before starting a module or use-case, agents must check relevant decision-regist
 - Lifecycle transition rules.
 - Final indexes.
 - Effective-actor resolution and authorization behavior.
+- Trusted User/Workload provisioning and Workload granularity.
 - OpenTelemetry/Activity observability implementation.
 - Retry/idempotency implementation and storage.
 
@@ -651,6 +697,7 @@ COMPLETED:
 - Ventures EF Core/Npgsql mapping v1 and metadata verification.
 - Naming-convention refactor.
 - Module/vertical-feature repository organization.
+- Ventures business-concept locality refactor (`Venture`, `ContentProgram/CreateContentProgram`, and module-root `Authorization/Role` and `Authorization/Assignment`).
 - Ventures module registration entry point.
 - Database documentation convention applied to Ventures mappings.
 - Command/Query and martinothamar/Mediator execution direction.
@@ -668,20 +715,22 @@ Current implementation state:
 
 - Role-less Identity runtime service registration: Implemented.
 - Identity persistence and the role-less `identity.*` EF model: Implemented.
-- Built-in Identity HTTP endpoints and `Identity.Application` cookie authentication: Implemented.
-- Owner-controlled account provisioning: Not Implemented; public `/auth/register` remains blocked for production by `AUTH-P11`.
-- Current user/subject or invocation identity context: Implemented for the Http trigger only (`InvocationContext`, `IInvocationContextAccessor`, `HttpInvocationContextMiddleware`), Scoped per invocation; AI Tool/Agent/Automation/Event resolution and Service/System subject kinds remain Not Implemented/Deferred.
+- JWT Bearer authentication and minimal `POST /auth/login`: Implemented; MapIdentityApi, cookie authentication, and public self-registration are removed.
+- Trusted User/Workload provisioning: Not Implemented; no public `/auth/register` endpoint exists.
+- Current user/subject or invocation identity context: Implemented for the Http trigger (`InvocationContext`, `IInvocationContextAccessor`, `HttpInvocationContextMiddleware`), Scoped per invocation; runtime kinds support User and Workload, while non-HTTP Workload resolution is Not Implemented.
+- Persistent authorization-subject foundation: Implemented in the EF model with `identity.authorization_subjects`, shared-PK `identity.users`, and shared-PK `identity.workloads`; no migration has been created.
+- Ventures authorization persistence foundation: Implemented with code-defined `ventures.content-program.create`, `VentureRole`, composite `VentureRolePermission`, and central-subject `VentureRoleAssignment`; authorization evaluation and management use-cases are Not Implemented.
 - Authorization and `AuthorizationBehavior`: Not Implemented.
 - `AppDbContext`: Implemented as the single role-less Identity and business-module EF composition context.
 - CreateContentProgram Command, CommandResponse, and CommandValidator: Implemented; Handler, Request, and Endpoint: Not Implemented.
 - No migration or database update has been created.
 - Identity persistence Step 1: Implemented with application-generated `ApplicationUser` IDs, `ValueGeneratedNever()`, user-side Identity entities, and explicit `identity.*` table mappings; no Identity Role entities are included.
-- Identity runtime registration Step 2: Implemented with `UserManager`, `SignInManager`, EF user stores, password hashing, and built-in token providers; no Identity Role service is configured.
-- Identity HTTP authentication Step 3: Implemented with `MapIdentityApi`, cookie-mode login, authentication/authorization middleware, and a thin authenticated logout adapter. End-to-end persistence-backed register/login awaits the first migration/database schema.
+- Identity runtime registration: Implemented with `UserManager`, `SignInManager`, EF user stores, password hashing, normalization, and lockout support; no Identity Role service is configured.
+- JWT authentication foundation: Implemented with configuration-validated issuer/audience/signing-key/lifetime, JWT Bearer validation, and subject-aware password login. Refresh, recovery, confirmation, 2FA, and trusted provisioning are Not Implemented.
 
 ## Next Step
 
-NEXT TASK: Return to Ventures / CreateContentProgram authorization (Minimum Implementation Order steps 3+: Permission/Role/Subject-assignment mechanism, then Venture as the first concrete Boundary). `AUTH-P11` (owner-controlled account provisioning) remains open and unresolved; its decision stance is unchanged.
+NEXT TASK: Implement Ventures permission evaluation for CreateContentProgram.
 
 ## Resume Instruction
 

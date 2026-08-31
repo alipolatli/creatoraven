@@ -10,7 +10,7 @@ internal static class CreatoravenModuleAssemblies
 {
     public static IReadOnlyCollection<Assembly> All { get; } =
     [
-        typeof(VenturesModule).Assembly,
+        typeof(VenturesRegistration).Assembly,
         typeof(ResearchModule).Assembly,
         typeof(ContentModule).Assembly,
         typeof(DistributionModule).Assembly

@@ -1,5 +1,5 @@
 using Creatoraven.Infrastructure;
-using Creatoraven.Infrastructure.Authentication;
+using Creatoraven.Infrastructure.Authentication.Features;
 using Creatoraven.Infrastructure.Execution.Behaviors;
 using Creatoraven.Infrastructure.Execution.Invocation;
 using Creatoraven.Modules.Content;
@@ -40,13 +40,13 @@ public static class Program
 
         app.UseAuthentication();
 
-        app.UseCreatoravenInvocationContext();
+        app.UseInvocationContext();
 
         app.UseAuthorization();
 
         app.MapOpenApi();
         
-        app.MapCreatoravenAuthenticationEndpoints();
+        app.MapAuthenticationEndpoints();
 
         app.Run();
     }
