@@ -1,4 +1,4 @@
-namespace Creatoraven.Modules.Research.Domain;
+namespace Creatoraven.Modules.Research;
 
 public enum InvestigationStatus
 {

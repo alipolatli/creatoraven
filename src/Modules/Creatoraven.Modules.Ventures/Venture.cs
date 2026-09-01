@@ -1,4 +1,4 @@
-namespace Creatoraven.Modules.Ventures.Venture;
+namespace Creatoraven.Modules.Ventures;
 
 public sealed class Venture
 {
@@ -20,5 +20,5 @@ public sealed class Venture
 
     public List<string> MonetizationGoals { get; set; } = [];
 
-    public LifecycleStatus Status { get; set; } = LifecycleStatus.Draft;
+    public LifecycleStatus LifecycleStatus { get; set; } = LifecycleStatus.Draft;
 }

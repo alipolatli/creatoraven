@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Creatoraven.Modules.Ventures.Venture;
+namespace Creatoraven.Modules.Ventures;
 
 public sealed class VentureConfiguration : IEntityTypeConfiguration<Venture>
 {
@@ -39,7 +39,7 @@ public sealed class VentureConfiguration : IEntityTypeConfiguration<Venture>
         builder.Property(x => x.MonetizationGoals)
             .HasComment("Revenue approaches the venture intends to pursue.");
 
-        builder.Property(x => x.Status)
+        builder.Property(x => x.LifecycleStatus)
             .HasConversion<string>()
             .HasComment("Represents the current lifecycle state of the venture.");
     }

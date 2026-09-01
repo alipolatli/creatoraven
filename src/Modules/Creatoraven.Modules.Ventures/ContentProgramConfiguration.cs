@@ -1,8 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using VentureEntity = Creatoraven.Modules.Ventures.Venture.Venture;
 
-namespace Creatoraven.Modules.Ventures.ContentProgram;
+namespace Creatoraven.Modules.Ventures;
 
 public sealed class ContentProgramConfiguration : IEntityTypeConfiguration<ContentProgram>
 {
@@ -46,11 +45,11 @@ public sealed class ContentProgramConfiguration : IEntityTypeConfiguration<Conte
         builder.Property(x => x.TargetChannels)
             .HasComment("Strategic distribution channels targeted by the content program.");
 
-        builder.Property(x => x.Status)
+        builder.Property(x => x.LifecycleStatus)
             .HasConversion<string>()
             .HasComment("Represents the current lifecycle state of the content program.");
 
-        builder.HasOne<VentureEntity>()
+        builder.HasOne<Venture>()
             .WithMany()
             .HasForeignKey(x => x.VentureId)
             .OnDelete(DeleteBehavior.Restrict);

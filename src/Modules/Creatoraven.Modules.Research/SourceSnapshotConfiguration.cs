@@ -2,7 +2,7 @@ using Creatoraven.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Creatoraven.Modules.Research.Domain;
+namespace Creatoraven.Modules.Research;
 
 public sealed class SourceSnapshotConfiguration : IEntityTypeConfiguration<SourceSnapshot>
 {

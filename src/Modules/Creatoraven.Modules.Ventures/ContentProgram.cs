@@ -1,4 +1,4 @@
-namespace Creatoraven.Modules.Ventures.ContentProgram;
+namespace Creatoraven.Modules.Ventures;
 
 public sealed class ContentProgram
 {
@@ -24,5 +24,5 @@ public sealed class ContentProgram
 
     public List<string> TargetChannels { get; set; } = [];
 
-    public LifecycleStatus Status { get; set; } = LifecycleStatus.Draft;
+    public LifecycleStatus LifecycleStatus { get; set; } = LifecycleStatus.Draft;
 }

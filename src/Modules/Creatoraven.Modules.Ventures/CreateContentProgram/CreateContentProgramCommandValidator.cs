@@ -1,6 +1,6 @@
 using FluentValidation;
 
-namespace Creatoraven.Modules.Ventures.ContentProgram.CreateContentProgram;
+namespace Creatoraven.Modules.Ventures.CreateContentProgram;
 
 public sealed class CreateContentProgramCommandValidator
     : AbstractValidator<CreateContentProgramCommand>

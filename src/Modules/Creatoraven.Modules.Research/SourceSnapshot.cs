@@ -1,6 +1,6 @@
 using Creatoraven.Infrastructure.Storage;
 
-namespace Creatoraven.Modules.Research.Domain;
+namespace Creatoraven.Modules.Research;
 
 public sealed class SourceSnapshot
 {
