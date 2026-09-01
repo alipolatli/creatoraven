@@ -80,6 +80,7 @@ Module A -X-> Module B
 - Every persisted business property has a concise English `HasComment(...)` describing business meaning, including IDs and foreign keys.
 - Use explicit safe delete behavior for relationships; do not assume cascade across module boundaries. ContentProgram -> Venture currently uses `Restrict`.
 - Use `TagWith` for important EF queries; compose tags from `nameof(type)` and `nameof(method)`.
+- Persist object-storage references with the provider-neutral `Infrastructure.Storage.FileReference` value object; do not store MinIO URLs or credentials in business entities.
 - Cross-module relationships use IDs and real database foreign keys when integrity requires them, without cross-module EF navigations by default.
 - No migration currently exists.
 
