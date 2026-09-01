@@ -1,15 +1,21 @@
 # Agent Entry
 
-- Before architecture, domain, or implementation work, read `PROJECT_CONTEXT.md`.
-- Treat accepted decisions as binding unless the user explicitly changes them.
-- Read Current Checkpoint and Next Step before making changes.
-- Do not redesign completed work silently.
-- If a previous decision appears wrong, explain the conflict before changing it.
-- Organize code by business module and vertical feature, not technical layers; keep files that change together close together.
-- A feature owns only the endpoint/request/response/validator/handler/query files it actually needs.
-- Do not create Domain/Application/Infrastructure folders without an explicit demonstrated need.
-- Keep module-owned EF configuration beside the module model it configures; each module exposes its own DI registration extension.
-- Do not generate uniform feature-file templates when a use-case does not need them.
-- Follow the database documentation conventions defined in `PROJECT_CONTEXT.md`.
-- In short lambdas use `x =>`, `(x, y) =>`, or `(x, y, z) =>`; use descriptive parameter names when complexity requires them.
+- Read `PROJECT_CONTEXT.md` first; it is the lightweight project resume document.
+- Do not read every architecture document automatically.
+- Read `docs/architecture/authorization.md` only for authentication, authorization, subjects, permissions, roles, boundaries, or invocation-security work.
+- Read `docs/architecture/ai-runtime.md` only for AI runtime, LLM, embeddings, agents, tools, model routing, or AI execution work.
+- Ordinary business-module feature work does not require either topic document unless it crosses those concerns.
+- Inspect the relevant repository code before designing or implementing anything.
+- Code is the primary source of truth for implementation state.
+- Accepted architecture constraints are binding unless the user explicitly changes them.
+- If code and an accepted decision differ, report the mismatch; do not silently redesign either one.
+- Organize business modules by business concept and vertical feature slice.
+- Keep files that change together close together and create only files the use-case needs.
+- Keep module-owned EF configuration beside the model it configures.
+- Do not introduce speculative abstractions, frameworks, generic folders, or uniform feature templates.
+- Prefer mature, maintained libraries when a demonstrated need is already solved well.
+- Follow the persistence and database-documentation conventions in `PROJECT_CONTEXT.md`.
+- In short lambdas use `x =>`, `(x, y) =>`, or `(x, y, z) =>`; use descriptive names when complexity requires them.
 - Work incrementally and stop at the requested scope.
+- Update documentation only when accepted architecture, an active provisional/deferred decision, an important checkpoint, or the next step materially changes.
+- Do not update documentation for routine code changes that are obvious from code and git history.
